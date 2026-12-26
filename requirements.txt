@@ -1,0 +1,2 @@
+udi_interface
+python-roborock==7.41.0

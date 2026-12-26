@@ -1,0 +1,82 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<nodeDefs>
+  <nodeDef id="roborockctrl" nls="roborockctrl">
+    <sts>
+      <st id="ST" editor="connection" />
+      <st id="GV1" editor="bool" />
+      <st id="GV2" editor="count" />
+      <st id="GV3" editor="count" />
+    </sts>
+    <cmds>
+      <sends />
+      <accepts>
+        <cmd id="QUERY" />
+        <cmd id="REFRESH" />
+      </accepts>
+    </cmds>
+  </nodeDef>
+  <nodeDef id="roborockvac" nls="roborockvac">
+    <sts>
+      <st id="ST" editor="state" />
+      <st id="GV1" editor="bool" />
+      <st id="GV2" editor="percent" />
+      <st id="GV3" editor="percent" />
+      <st id="GV4" editor="decimal" />
+      <st id="GV5" editor="decimal" />
+      <st id="GV6" editor="signed" />
+      <st id="GV7" editor="bool" />
+    </sts>
+    <cmds>
+      <sends />
+      <accepts>
+        <cmd id="QUERY" />
+        <cmd id="START" />
+        <cmd id="PAUSE" />
+        <cmd id="STOP" />
+        <cmd id="DOCK" />
+      </accepts>
+    </cmds>
+  </nodeDef>
+  <nodeDef id="roborockdock" nls="roborockdock">
+    <sts>
+      <st id="ST" editor="bool" />
+      <st id="GV1" editor="signed" />
+      <st id="GV2" editor="signed" />
+      <st id="GV3" editor="signed" />
+    </sts>
+    <cmds>
+      <sends />
+      <accepts>
+        <cmd id="QUERY" />
+      </accepts>
+    </cmds>
+  </nodeDef>
+  <nodeDef id="roborockmaint" nls="roborockmaint">
+    <sts>
+      <st id="ST" editor="bool" />
+      <st id="GV1" editor="decimal" />
+      <st id="GV2" editor="decimal" />
+      <st id="GV3" editor="decimal" />
+      <st id="GV4" editor="decimal" />
+      <st id="GV5" editor="signed" />
+    </sts>
+    <cmds>
+      <sends />
+      <accepts>
+        <cmd id="QUERY" />
+      </accepts>
+    </cmds>
+  </nodeDef>
+  <nodeDef id="roborockroom" nls="roborockroom">
+    <sts>
+      <st id="ST" editor="bool" />
+    </sts>
+    <cmds>
+      <sends />
+      <accepts>
+        <cmd id="QUERY" />
+        <cmd id="CLEAN" />
+      </accepts>
+    </cmds>
+  </nodeDef>
+</nodeDefs>
