@@ -1,9 +1,9 @@
-# Roborock Control — 0.1.0 development preview
+# Roborock Control — 0.1.1 development preview
 
 An IoX plugin for Roborock vacuums using python-roborock 7.41.0. This initial build
 supports the library's V1 vacuum protocol, including the QX Revo Ultra 2 tested
-with the standalone CLI on eisy. Other models and installed plugin operation
-have not yet been live tested. A01 and B01 devices are not supported in this build.
+with the standalone CLI and the installed 0.1.0 plugin on eisy. Other models
+and the new restart/discovery flow have not yet been live tested. A01 and B01 devices are not supported in this build.
 
 ## Setup
 
@@ -18,8 +18,11 @@ have not yet been live tested. A01 and B01 devices are not supported in this bui
    a verification code. Enter the email code in the dashboard, not the
    plugin Configuration parameters or terminal. This is separate from the
    plugin web password and one-time setup code.
-5. Wait for discovery and node creation. Refresh now checks status. Discover
-   devices reconnects and reloads the account's device list.
+5. After verification, click Restart plugin in Account & settings (or
+   Restart on the plugin Overview). Your account authorization and web password
+   persist; sign in again if prompted. Discovery starts automatically, shows
+   progress and retries initially empty results twice. Refresh now checks
+   status. Discover devices reconnects and reloads the account's device list.
 6. Test Start / Resume, Pause, Return to Dock, Stop Cleaning, and one room
    from IoX when the vacuum is in a suitable location.
 
@@ -97,3 +100,8 @@ installation must be validated on eisy.
 Run `python3.12 -m unittest discover -s tests -v` from the source directory.
 The plugin manager installs the pinned library from requirements.txt.
 Do not add persist, logs, account tokens, local keys or TLS keys to Git.
+
+## Changelog
+
+- 0.1.1: Added authenticated manager restart button and post-verification instructions, automatic retries for empty discovery, accurate discovery status, and node icons (vacuum matches the installed Roomba icon).
+- 0.1.0: Initial V1 vacuum, dock, maintenance and room nodes, secure HTTPS setup and Roborock email authorization.

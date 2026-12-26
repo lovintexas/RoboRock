@@ -14,6 +14,7 @@ POLL = 30
 SLOW_POLL = 300
 MAX_DEVICES = 16
 MAX_RECORDS = 512
+EMPTY_RETRY_LIMIT = 3
 
 class Runtime:
     def __init__(self, directory, native=None, logger=None):
@@ -37,6 +38,9 @@ class Runtime:
         self._connected = False
         self._next_connect = 0
         self._connect_delay = 30
+        self._discovery = "discovering" if self.account else "unconfigured"
+        self._discovered_count = 0
+        self._empty_attempts = 0
         self._slow_due = {}
         self._login_email = None
         self._login_until = 0
@@ -52,6 +56,7 @@ class Runtime:
         with self.lock:
             self._status = {"version":VERSION, "authorized":self._authorized,
                 "auth_required":bool(self._auth_required), "health":self._health,
+                "discovery":self._discovery, "discovered_count":self._discovered_count,
                 "last_refresh":self._last, "command_result":self._command_result,
                 "nodes_reported":self._published, "records":{
                     a:{**{k:copy.deepcopy(v) for k,v in r.items() if k not in ("device_id","iot_id")},
@@ -125,6 +130,8 @@ class Runtime:
                     self.logger.warning("Refresh failed (%s)",type(exc).__name__)
                     self._invalidate()
                     self._health = "Refresh failed. Last values retained; data invalid."
+                    if self._discovery == "discovering":
+                        self._discovery = "retrying"
                     self._publish()
             try:
                 await asyncio.wait_for(self._wake.wait(),POLL)
@@ -149,6 +156,8 @@ class Runtime:
 
     def _unauthorized(self):
         self._auth_required = True
+        self._discovery = "authorization_required"
+        self._discovered_count = 0
         self._invalidate()
         self._health = "Roborock authorization needs attention. Reconnect your account in the dashboard."
         self._snapshot()
@@ -158,17 +167,40 @@ class Runtime:
             return True
         if time.monotonic() < self._next_connect:
             return False
+        self._discovery = "discovering"
+        self._health = "Discovering Roborock vacuums…"
+        self._snapshot()
         try:
             async with asyncio.timeout(60):
                 await self.native.connect(self.account,self._unauthorized)
+            if self._auth_required:
+                return False
+            self._discovered_count = min(MAX_DEVICES,len(self.native.devices))
+            if not self._discovered_count:
+                self._empty_attempts += 1
+                if self._empty_attempts < EMPTY_RETRY_LIMIT:
+                    self._discovery = "retrying"
+                    self._health = "No vacuums returned yet. Discovery will retry automatically."
+                    self._next_connect = time.monotonic() + 30*self._empty_attempts
+                    return False
+                self._discovery = "empty"
+                self._health = "No supported V1 vacuums found. Verify the account and try Discover devices or Restart plugin."
+            else:
+                self._empty_attempts = 0
+                self._discovery = "complete"
+                self._health = "Vacuums discovered. Checking device status…"
+                self._snapshot()
             self._connected = True
             self._connect_delay = 30
         except Exception as exc:
             self.logger.warning("Roborock connection failed (%s)",type(exc).__name__)
             if type(exc).__name__ == "RoborockInvalidCredentials":
                 self._unauthorized()
-            self._health = ("Reconnect your Roborock account." if self._auth_required else
-                            "Roborock connection failed; retrying.")
+            if not self._auth_required:
+                self._discovery = "retrying"
+                self._health = "Roborock connection failed; retrying."
+            else:
+                self._health = "Reconnect your Roborock account."
             self._next_connect = time.monotonic()+self._connect_delay
             self._connect_delay = min(900,self._connect_delay*2)
         return self._connected
@@ -187,8 +219,6 @@ class Runtime:
         for r in self.records.values():
             if r["device_id"] not in active:
                 r["valid"] = False
-        if not devices:
-            self._health = "No supported V1 vacuums found. Use Discover devices after adding a vacuum."
         good = 0
         for duid, device in devices:
             if self._stopping or self._auth_required:
@@ -206,6 +236,11 @@ class Runtime:
                 vac.update(valid=True,data=values)
                 dock.update(valid=values["dock_error"]>=0,data=values.copy())
                 good += 1
+                self._last=time.time()
+                self._health=f"{good} of {len(devices)} vacuum(s) responding."
+                if values["map"] != old_map:
+                    self._invalidate(duid,{"room"})
+                self._snapshot()
             except Exception as exc:
                 self.logger.warning("Vacuum status unavailable (%s)",type(exc).__name__)
                 self._invalidate(duid)
@@ -320,14 +355,27 @@ class Runtime:
             self._slow_due.clear()
             self._auth_required=False
             self._authorized=True
-            self._health="Account connected. Discovering vacuums."
+            self._empty_attempts=0
+            self._connect_delay=30
+            self._discovered_count=0
+            self._discovery="discovering"
+            self._health="Account authorized. Discovering vacuums…"
             self._publish()
             self.request_refresh()
             return {"ok":True}
         if name=="discover":
+            if not self.account or self._auth_required:
+                raise UserError("Authorize your Roborock account first.")
             self._connected=False
             self._next_connect=0
+            self._connect_delay=30
+            self._empty_attempts=0
+            self._discovered_count=0
+            self._discovery="discovering"
+            self._health="Discovering Roborock vacuums…"
             self._slow_due.clear()
+            self._invalidate()
+            self._publish()
             self.request_refresh()
             return {"ok":True}
         if name=="command":

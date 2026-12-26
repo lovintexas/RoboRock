@@ -2,18 +2,22 @@
 <title>Roborock Control</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
 <body><aside class="sidebar"><div class="brand"><span class="brand-mark">R</span><span>Roborock<br><strong>Control</strong></span></div>
 <nav><button class="nav active" data-page="overview">Overview</button><button class="nav" data-page="account">Account &amp; settings</button></nav>
-<div class="sidebar-bottom"><span id="side-status" class="badge">Connecting</span><span class="muted">Version 0.1.0</span><button id="logout" class="subtle">Sign out</button></div></aside>
+<div class="sidebar-bottom"><span id="side-status" class="badge">Connecting</span><span class="muted">Version 0.1.1</span><button id="logout" class="subtle">Sign out</button></div></aside>
 <main class="main"><section id="overview"><header class="header"><div><h1>Vacuum overview</h1><div id="updated" class="muted">Waiting for status</div></div><button id="refresh" class="primary">Refresh now</button></header>
 <div id="health" class="health-banner" role="status">Connecting to plugin…</div>
 <div id="message" class="notice" role="status" hidden></div>
-<div id="device-list"></div><div id="empty" class="panel" hidden><h2>No vacuums available</h2><p>Connect your Roborock account to discover compatible vacuums.</p><button class="primary" data-open-account>Connect account</button></div>
+<div id="device-list"></div><div id="empty" class="panel" hidden><h2 id="empty-title">Connect your account</h2><p id="empty-detail">Connect your Roborock account to discover compatible vacuums.</p><button id="empty-action" class="primary" data-open-account>Connect account</button></div>
 </section>
 <section id="account" hidden><header class="header"><div><h1>Account &amp; settings</h1><div class="muted">Roborock authorization and local web access</div></div></header>
 <div class="panel"><div class="panel-head"><h2>Roborock account</h2><span id="account-status" class="badge">Not connected</span></div>
 <p>Use the same email address as your Roborock app. Your account credentials are stored privately on this device. Your web login is separate.</p>
 <form id="request-form" class="account-form"><label for="email">Roborock email</label><input type="email" id="email" autocomplete="email" required maxlength="254"><button class="primary" type="submit">Send verification code</button></form>
 <form id="verify-form" class="account-form" hidden><label for="code">Email verification code</label><input id="code" inputmode="numeric" autocomplete="one-time-code" type="text" pattern="[0-9]{4,8}" maxlength="8" required><button class="primary" type="submit">Connect account</button></form>
-<p id="auth-message" role="status"></p><button id="discover" class="secondary">Discover devices</button>
+<p id="auth-message" role="status"></p>
+<div id="discovery-status" class="notice" role="status" hidden></div>
+<div class="device-actions"><button id="discover" class="secondary">Discover devices</button><button id="restart" class="secondary">Restart plugin</button></div>
+<p id="restart-note" class="muted">After verifying a new Roborock account, restart the plugin once to complete setup. Your authorization is saved. You may need to sign in to the dashboard again.</p>
+<p id="restart-message" role="status" hidden></p>
 <p class="muted">The plugin prefers the local connection when available. Roborock cloud access is required for account authorization and discovery and may be used as a fallback.</p></div>
 <div class="panel"><h2>Change web password</h2><form id="password-form" class="account-form"><label for="current">Current password</label><input type="password" id="current" autocomplete="current-password" required><label for="new-password">New password</label><input type="password" id="new-password" autocomplete="new-password" minlength="12" maxlength="256" required><label for="confirm-password">Confirm new password</label><input type="password" id="confirm-password" autocomplete="new-password" minlength="12" maxlength="256" required><button class="primary" type="submit">Change password</button><p id="password-message" role="alert"></p></form></div>
 <div class="hint">API Access is not required. Room nodes are available only on their discovered map. Stale values are retained when data is invalid. Use Data Valid in IoX programs.</div>

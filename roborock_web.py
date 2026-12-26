@@ -5,6 +5,7 @@ from http.cookies import SimpleCookie, CookieError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import threading
+import time
 import sys
 import ssl
 from urllib.parse import urlsplit
@@ -17,8 +18,10 @@ PORT = 8781
 COOKIE = "roborockcontrol_session"
 
 def start_web(runtime, *, host="0.0.0.0", port=PORT, directory=DATA, logger=None,
-              auth=None, on_setup_complete=None):
+              auth=None, on_setup_complete=None, on_restart=None):
     auth = auth or WebAuth(directory)
+    restart_lock = threading.Lock()
+    last_restart = -1e9
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.0"
@@ -97,9 +100,11 @@ def start_web(runtime, *, host="0.0.0.0", port=PORT, directory=DATA, logger=None
             if path == "/app.js":
                 return self.static("app.js", "application/javascript; charset=utf-8")
             if path == "/api/status":
-                return self.json(200, {**runtime.status(), "csrf": csrf})
+                return self.json(200, {**runtime.status(), "csrf": csrf,
+                                       "restart_supported":on_restart is not None})
             return self.json(404, {"error": "Not found"})
         def do_POST(self):
+            nonlocal last_restart
             try:
                 # Read the bounded request body before rejecting an origin so
                 # the TLS connection can deliver the error response cleanly.
@@ -129,6 +134,21 @@ def start_web(runtime, *, host="0.0.0.0", port=PORT, directory=DATA, logger=None
                     return self.json(401, {"error": "Login required"})
                 if not hmac.compare_digest(csrf, self.headers.get("X-CSRF-Token", "")):
                     return self.json(403, {"error": "CSRF token rejected"})
+                if path == "/api/restart":
+                    if on_restart is None:
+                        return self.json(503, {"error":"Restart from the plugin Overview page."})
+                    with restart_lock:
+                        now = time.monotonic()
+                        if now-last_restart < 15:
+                            return self.json(429, {"error":"Restart already requested. Wait for the plugin to reconnect."})
+                        try:
+                            on_restart()
+                        except Exception as exc:
+                            if logger:
+                                logger.warning("Manager restart request failed (%s)",type(exc).__name__)
+                            return self.json(503, {"error":"Unable to request restart. Use Restart on the plugin Overview page."})
+                        last_restart = now
+                    return self.json(202, {"ok":True})
                 operations = {"/api/request-code":"request_code", "/api/verify":"verify",
                               "/api/discover":"discover", "/api/command":"command"}
                 if path in operations:

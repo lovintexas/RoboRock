@@ -30,12 +30,15 @@ class FakeNative:
         self.fail_rooms=False
         self.fail_maintenance=False
         self.email=None
+        self.empty_discoveries=0
+        self.connect_calls=0
     async def request_code(self,email): self.email=email
     async def verify(self,code):
         if code!="123456":raise ValueError("remote response includes sensitive data")
         return {"token":"private-account-token"}
     async def connect(self,account,unauthorized):
-        self.devices={DUID:SimpleNamespace(name="Simulated Roborock")}
+        self.connect_calls+=1
+        self.devices={} if self.connect_calls<=self.empty_discoveries else {DUID:SimpleNamespace(name="Simulated Roborock")}
         self.unauthorized=unauthorized
         return self.devices
     async def close(self): self.devices={}
@@ -101,6 +104,41 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(restored.records[self.room]["valid"])
         await restored.poll_once()
         self.assertTrue(restored.records[self.room]["valid"])
+    async def test_discovery_retries_empty_then_recovers(self):
+        self.n.empty_discoveries=1
+        await self.rt._operation("request_code",{"email":"test@example.com"})
+        await self.rt._operation("verify",{"code":"123456"})
+        self.assertEqual(self.rt.status()["discovery"],"discovering")
+        self.assertEqual(self.rt.status()["discovered_count"],0)
+        await self.rt.poll_once()
+        self.assertEqual(self.rt.status()["discovery"],"retrying")
+        self.assertNotIn(self.vac,self.rt.records)
+        await self.rt.poll_once()
+        self.assertEqual(self.n.connect_calls,1)
+        self.rt._next_connect=0
+        await self.rt.poll_once()
+        self.assertEqual(self.rt.status()["discovery"],"complete")
+        self.assertEqual(self.rt.status()["discovered_count"],1)
+        self.assertTrue(self.rt.records[self.vac]["valid"])
+    async def test_empty_discovery_finishes_and_manual_discovery_restarts(self):
+        self.n.empty_discoveries=10
+        await self.login()
+        for _ in range(2):
+            self.rt._next_connect=0
+            await self.rt.poll_once()
+        self.assertEqual(self.rt.status()["discovery"],"empty")
+        self.assertEqual(self.rt.status()["discovered_count"],0)
+        await self.rt.poll_once()
+        self.assertEqual(self.n.connect_calls,3)
+        self.n.empty_discoveries=0
+        await self.rt._operation("discover",{})
+        self.assertEqual(self.rt.status()["discovery"],"discovering")
+        await self.rt.poll_once()
+        self.assertEqual(self.rt.status()["discovery"],"complete")
+        self.assertEqual(self.rt.status()["discovered_count"],1)
+    async def test_manual_discover_requires_authorization(self):
+        with self.assertRaisesRegex(UserError,"Authorize"):
+            await self.rt._operation("discover",{})
     async def test_code_rate_limit_and_only_verified_persisted(self):
         await self.rt._operation("request_code",{"email":"test@example.com"})
         with self.assertRaisesRegex(UserError,"one minute"):

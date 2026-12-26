@@ -60,3 +60,10 @@ class NodesTests(unittest.TestCase):
             expected={s.attrib["id"]:int(editors[s.attrib["editor"]].attrib["uom"]) for s in n.findall("./sts/st")}
             self.assertEqual(expected,{d["driver"]:d["uom"] for d in cls.drivers})
             self.assertEqual({x.attrib["id"] for x in n.findall("./cmds/accepts/cmd")},set(cls.commands))
+
+    def test_explicit_node_icons(self):
+        nls=(Path(__file__).resolve().parents[1]/"profile/nls/en_us.txt").read_text()
+        self.assertIn("ND-roborockvac-ICON = MotionSensor",nls)
+        self.assertIn("ND-roborockctrl-ICON = GenericCtl",nls)
+        for name in ("roborockdock","roborockmaint","roborockroom"):
+            self.assertEqual(nls.count("ND-"+name+"-ICON = "),1)

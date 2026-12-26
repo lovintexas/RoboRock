@@ -18,6 +18,7 @@ class LifecycleTests(unittest.TestCase):
                 def start(self,version):pass
                 def subscribe(self,event,callback):self.callbacks[event]=callback
                 def ready(self):pass
+                def restart(self):print("manager restart requested",flush=True)
                 def stop(self):raise AssertionError("SDK stop must not reconnect")
                 def runForever(self):
                     threading.Thread(target=self.callbacks[self.STOP]).start()
@@ -34,11 +35,15 @@ class LifecycleTests(unittest.TestCase):
                 def server_close(self):pass
             main.Runtime=Runtime
             main.WebAuth=lambda *a:object()
-            main.start_web=lambda *a,**k:(Server(),None)
+            def start_web(*a,**k):
+                k["on_restart"]()
+                return Server(),None
+            main.start_web=start_web
             main.main()
         """)
         result=subprocess.run([sys.executable,"-c",script],text=True,capture_output=True,
                               cwd=Path(__file__).resolve().parents[1],timeout=12)
         self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn("manager restart requested",result.stdout)
         self.assertIn("runtime stopped",result.stdout)
         self.assertIn("web stopped",result.stdout)

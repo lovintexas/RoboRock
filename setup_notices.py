@@ -104,7 +104,7 @@ class SetupNotices:
             access = f"<p>Open HTTPS port {self.port} on the same device address you use for the plugin manager.</p>"
         document = (
             "<h2>Roborock Control</h2>"
-            "<p>Sign in to the dashboard, then connect your Roborock account using an email verification code.</p>"
+            "<p>Sign in to the dashboard, then connect your Roborock account using an email verification code and click Restart plugin.</p>"
             + access +
             "<p>If the detected address is unreachable, use the same device address as the plugin manager "
             f"with HTTPS port {self.port}.</p>"
@@ -153,7 +153,7 @@ class SetupNotices:
         if authorization_required is not None:
             self._notice(AUTH_NOTICE, (
                 "Roborock account authorization required. Open the dashboard from Configuration Help, "
-                "sign in, and connect your account using an email verification code."
+                "sign in, connect your account using an email verification code, then restart the plugin."
                 if authorization_required else None
             ))
         self._help(state, code, dashboard_running)

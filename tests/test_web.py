@@ -12,9 +12,9 @@ class WebTests(unittest.TestCase):
     def test_https_setup_login_csrf_and_account_flow(self):
         with tempfile.TemporaryDirectory() as td:
             rt=Runtime(td,FakeNative())
-            auth=WebAuth(td);code=auth.issue_setup_code();calls=[]
+            auth=WebAuth(td);code=auth.issue_setup_code();calls=[];restarts=[]
             srv,thread=start_web(rt,host="127.0.0.1",port=0,directory=td,auth=auth,
-                                 on_setup_complete=lambda:calls.append(1))
+                                 on_setup_complete=lambda:calls.append(1),on_restart=lambda:restarts.append(1))
             rt.start()
             cookie="";csrf=""
             def req(path,body=None,headers=None):
@@ -38,6 +38,7 @@ class WebTests(unittest.TestCase):
                 self.assertIn("Create web password",req("/")[1])
                 self.assertNotIn(code,req("/")[1])
                 self.assertEqual(req("/api/status")[0],401)
+                self.assertEqual(req("/api/restart",{})[0],401)
                 self.assertEqual(req("/api/request-code",{"email":"test@example.com"})[0],401)
                 setup={"code":code,"password":"test-long-password","confirm":"test-long-password"}
                 self.assertEqual(req("/api/setup",setup,{"Origin":"https://evil.example"})[0],403)
@@ -48,8 +49,16 @@ class WebTests(unittest.TestCase):
                 self.assertIn("Sign in",req("/")[1])
                 self.assertEqual(req("/api/login",{"username":"admin","password":"test-long-password"})[0],200)
                 self.assertIn("Vacuum overview",req("/")[1])
-                csrf=json.loads(req("/api/status")[1])["csrf"]
+                state=json.loads(req("/api/status")[1])
+                self.assertTrue(state["restart_supported"])
+                csrf=state["csrf"]
                 h={"X-CSRF-Token":csrf}
+                self.assertEqual(req("/api/restart",{})[0],403)
+                self.assertEqual(req("/api/restart",{},{**h,"Origin":"https://evil.example"})[0],403)
+                self.assertEqual(restarts,[])
+                self.assertEqual(req("/api/restart",{},h)[0],202)
+                self.assertEqual(req("/api/restart",{},h)[0],429)
+                self.assertEqual(restarts,[1])
                 self.assertEqual(req("/api/request-code",{"email":"test@example.com"})[0],403)
                 self.assertEqual(req("/api/request-code",{"email":"test@example.com"},{**h,"Origin":"https://evil.example"})[0],403)
                 self.assertEqual(req("/api/request-code",{"email":"test@example.com"},h)[0],200)

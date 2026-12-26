@@ -57,6 +57,16 @@ def main():
             sync()
             runtime.request_refresh()
 
+    def restart_plugin():
+        # Ask the manager to restart this specific plugin, never kill or reboot
+        # the system from the web dashboard. Do not call stop() here.
+        with lock:
+            if stopped:
+                raise RuntimeError("Plugin stopping")
+            result = poly.restart()
+            if result is False:
+                raise RuntimeError("Restart request rejected")
+
     def shutdown(*args):
         nonlocal stopped
         with lock:
@@ -90,7 +100,8 @@ def main():
     signal.signal(signal.SIGTERM,exit_requested)
     signal.signal(signal.SIGINT,exit_requested)
     try:
-        web_server,_=start_web(runtime,logger=LOGGER,auth=auth,on_setup_complete=sync)
+        web_server,_=start_web(runtime,logger=LOGGER,auth=auth,on_setup_complete=sync,
+                               on_restart=restart_plugin if callable(getattr(poly,"restart",None)) else None)
         LOGGER.info("Roborock Control HTTPS listening on port %d",PORT)
     except Exception as exc:
         LOGGER.error("HTTPS dashboard failed to start (%s); check port and TLS files",type(exc).__name__)

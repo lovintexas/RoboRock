@@ -5,7 +5,7 @@ import os
 import tempfile
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 ACTIONS = {"start": "app_start", "pause": "app_pause", "stop": "app_stop", "dock": "app_charge"}
 STATES = {0:"Unknown",1:"Starting",2:"Charger disconnected",3:"Idle",4:"Remote control",5:"Cleaning",
           6:"Returning home",7:"Manual mode",8:"Charging",9:"Charging problem",10:"Paused",
