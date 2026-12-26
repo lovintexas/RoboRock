@@ -87,7 +87,7 @@ function render(force=false){
     }
     card.append(metrics);
     const actions=node("div","device-actions");
-    for(const [act,label,cls] of [["start","Start / resume","primary"],["pause","Pause","secondary"],["stop","Stop cleaning","secondary"],["dock","Return to dock","secondary"]]){
+    for(const [act,label,cls] of [["start","Clean All / Resume","primary"],["pause","Pause","secondary"],["stop","Stop cleaning","secondary"],["dock","Return to dock","secondary"]]){
       actions.append(button(label,cls,busy||restartPending||!reachable||!vac.valid,()=>command(addr,act,label+" — "+vac.name)));
     }
     card.append(actions);
@@ -95,9 +95,11 @@ function render(force=false){
     const dock=related.find(([,r])=>r.kind==="dock")?.[1],maint=related.find(([,r])=>r.kind==="maintenance")?.[1];
     const detail=node("div","device-detail"),left=node("div"),right=node("div");
     left.append(node("h3","","Status & dock"));
-    left.append(dl([["Robot error",d.error>=0?(d.error_name||"Unknown")+" ("+d.error+")":"—"],
-      ["Dock error",dock?.data.dock_error>=0?dock.data.dock_error_name+" ("+dock.data.dock_error+")":"—"],
-      ["Drying code",display(dock?.data.drying)],["Wash code",display(dock?.data.washing)],
+    const dd=dock?.data||{};
+    const named=(name,raw)=> (name||"Unknown / not reported")+(Number.isInteger(raw)&&raw>=0?" ("+raw+")":"");
+    left.append(dl([["Robot error",named(d.error_name,d.error)],
+      ["Dock error",named(dd.dock_error_name,dd.dock_error)],
+      ["Drying status",named(dd.drying_name,dd.drying)],["Washing status",named(dd.washing_name,dd.washing)],
       ["Active map",display(d.map)]]));
     if(dock&&!dock.valid)left.append(node("p","device-warning","Dock data is unavailable or stale."));
     right.append(node("h3","","Consumable usage"));

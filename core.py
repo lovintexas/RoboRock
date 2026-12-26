@@ -5,7 +5,7 @@ import os
 import tempfile
 from pathlib import Path
 
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 ACTIONS = {"start": "app_start", "pause": "app_pause", "stop": "app_stop", "dock": "app_charge"}
 STATES = {0:"Unknown",1:"Starting",2:"Charger disconnected",3:"Idle",4:"Remote control",5:"Cleaning",
           6:"Returning home",7:"Manual mode",8:"Charging",9:"Charging problem",10:"Paused",
@@ -17,10 +17,58 @@ STATES = {0:"Unknown",1:"Starting",2:"Charger disconnected",3:"Idle",4:"Remote c
           101:"Offline",103:"Locked",202:"Air drying stopping",6301:"Mopping",6302:"Vacuuming",
           6303:"Mopping",6304:"Room mopping",6305:"Room vacuuming",6306:"Room mopping",
           6307:"Zone mopping",6308:"Zone vacuuming",6309:"Zone mopping",6310:"Returning to wash mop"}
+# V1 error definitions from python-roborock 7.41.0; wording is simplified
+# for the IoX status selector. Unknown is a distinct, nonzero index.
+UNKNOWN_CODE = 255
+UNKNOWN_LABEL = "Unknown / not reported"
+ROBOT_ERRORS = {
+    0:"No error",1:"LiDAR blocked",2:"Bumper stuck",3:"Wheels suspended",
+    4:"Cliff sensor error",5:"Main brush jammed",6:"Side brush jammed",7:"Wheels jammed",
+    8:"Robot trapped",9:"Dustbin missing",10:"Filter wet or blocked",11:"Magnetic field detected",
+    12:"Low battery",13:"Charging error",14:"Battery error",15:"Wall sensor dirty",
+    16:"Robot tilted",17:"Side brush error",18:"Fan error",19:"Dock power disconnected",
+    20:"Optical flow sensor dirty",21:"Vertical bumper pressed",22:"Dock locator error",
+    23:"Failed to return to dock",24:"No-go zone detected",25:"Camera error",
+    26:"Wall sensor error",27:"VibraRise jammed",28:"Robot on carpet",29:"Filter blocked",
+    30:"Invisible wall detected",31:"Cannot cross carpet",32:"Internal error",
+    34:"Check auto-empty dock",35:"Auto-empty dock voltage error",36:"Wash roller may be jammed",
+    37:"Wash roller not lowered",38:"Check clean water tank",39:"Check dirty water tank",
+    40:"Reinstall water filter",41:"Clean water tank empty",42:"Check water filter installation",
+    43:"Positioning button error",44:"Clean dock water filter",45:"Wash roller may be jammed (45)",
+    48:"Water supply error",49:"Water drainage error",51:"Temperature protection",
+    52:"Cleaning carousel error",53:"Cleaning carousel full",54:"Water carriage error",
+    55:"Check cleaning carousel",56:"Audio error",
+}
 DOCK_ERRORS = {0:"No error",32:"Dustbin or filter missing",33:"Dock fan error",34:"Duct blockage",
                35:"Dock voltage error",38:"Clean water tank empty",39:"Dirty water tank full",
                42:"Maintenance brush jammed",44:"Dirty tank latch open / water filter blocked",
                46:"Dustbin missing",53:"Cleaning tank full or blocked"}
+DRYING_STATES = {0:"Not drying",1:"Drying"}
+# These are normalized plugin states, NOT the undocumented raw wash_status
+# field. Confirm actual washing/returning from the V1 operating state.
+WASHING_STATES = {0:"Not washing",1:"Washing mop",2:"Returning to wash mop"}
+ENUM_LABELS = {"roboterror":ROBOT_ERRORS,"dockerror":DOCK_ERRORS,
+               "drying":DRYING_STATES,"washing":WASHING_STATES}
+
+
+def enum_index(value, labels):
+    return value if value in labels else UNKNOWN_CODE
+
+
+def enum_name(value, labels):
+    return labels.get(value, UNKNOWN_LABEL)
+
+
+def wash_state(state, raw):
+    if state in (23,25):
+        return 1
+    if state in (26,6310):
+        return 2
+    # Zero is the observed inactive code. Other raw values may be bitfields;
+    # do not invent meanings or report normal for an unsupported code.
+    return 0 if raw == 0 and state in STATES and state not in (0,101) else -1
+
+
 class UserError(ValueError):
     """Only messages deliberately safe to present to the user."""
 
@@ -68,12 +116,16 @@ def status_values(s):
     if state < 0 or battery < 0:
         raise UserError("Incomplete vacuum status")
     dock = integer(s.dock_error_status)
+    dry = integer(s.dry_status)
+    wash = integer(s.wash_status)
+    washing = wash_state(state, wash)
     return {"state":state if state in STATES else 0, "state_name":STATES.get(state,"Unknown"),
             "battery":battery, "progress":integer(s.clean_percent,0,100),
             "minutes":scaled(s.clean_time,60), "area":scaled(s.clean_area,1e6),
-            "error":error, "error_name":str(s.error_code_name or "Unknown") if error >= 0 else "Unknown",
-            "dock_error":dock, "dock_error_name":DOCK_ERRORS.get(dock,"Unknown"),
-            "drying":integer(s.dry_status), "washing":integer(s.wash_status),
+            "error":error, "error_name":enum_name(error,ROBOT_ERRORS),
+            "dock_error":dock, "dock_error_name":enum_name(dock,DOCK_ERRORS),
+            "drying":dry, "drying_name":enum_name(dry,DRYING_STATES),
+            "washing":wash, "washing_state":washing, "washing_name":enum_name(washing,WASHING_STATES),
             "map":integer(s.current_map,0,62)}
 
 

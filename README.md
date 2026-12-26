@@ -1,107 +1,102 @@
-# Roborock Control — 0.1.1 development preview
+# Roborock Control for IoX
 
-An IoX plugin for Roborock vacuums using python-roborock 7.41.0. This initial build
-supports the library's V1 vacuum protocol, including the QX Revo Ultra 2 tested
-with the standalone CLI and the installed 0.1.0 plugin on eisy. Other models
-and the new restart/discovery flow have not yet been live tested. A01 and B01 devices are not supported in this build.
+Integrate your Roborock robotic vacuum with Universal Devices eisy and IoX. Monitor your vacuum, control cleaning, and automate individual rooms through IoX programs. A built-in HTTPS dashboard makes account authorization, device discovery, and vacuum control straightforward.
 
-## Setup
+## Features
 
-1. Install the plugin and start it. No IoX API Access permission is required.
-2. On the plugin Overview, click the HTTPS dashboard link (port 8781).
-   Create the local web password using the one-time setup code in the same
-   notice. The code is valid for 15 minutes; restart for a fresh code.
-   The code and setup notice disappear once the password is created.
-   Configuration Help retains the dashboard link.
-3. Sign in as `admin` with your new web password.
-4. In Account & settings, enter the Roborock account email and request
-   a verification code. Enter the email code in the dashboard, not the
-   plugin Configuration parameters or terminal. This is separate from the
-   plugin web password and one-time setup code.
-5. After verification, click Restart plugin in Account & settings (or
-   Restart on the plugin Overview). Your account authorization and web password
-   persist; sign in again if prompted. Discovery starts automatically, shows
-   progress and retries initially empty results twice. Refresh now checks
-   status. Discover devices reconnects and reloads the account's device list.
-6. Test Start / Resume, Pause, Return to Dock, Stop Cleaning, and one room
-   from IoX when the vacuum is in a suitable location.
+- Automatically discover compatible vacuums and rooms associated with your Roborock account.
+- Start whole-home cleaning or resume an existing cleaning session, pause, stop, and return to the dock.
+- Clean individual rooms directly from IoX programs.
+- Monitor battery level, operating state, cleaning progress, cleaning time, cleaned area, and robot errors.
+- Monitor available dock status, including dock errors, washing and drying status.
+- Track brush, filter, and sensor usage and dust collection count.
+- Prefer local communication when available, with Roborock cloud connectivity as required.
+- Configure and control the plugin through a password-protected local HTTPS dashboard.
 
-HTTPS uses a local self-signed certificate if no TLS files are present.
-Access the dashboard only from a trusted local network; don't forward its port
-to the internet. If a browser shows a certificate warning, verify the device
-address and certificate before proceeding. If automatic IP selection picks an
-unreachable address, use your plugin manager's device address on HTTPS port
-8781. If needed, recover the web password by running
-`python3.12 roborock_web.py set-password` as the installed plugin owner.
+## Compatibility
 
-## Network and authorization
+The plugin has been tested on eisy with the **Roborock QX Revo Ultra 2**. It supports Roborock vacuums that use the V1 protocol supported by the `python-roborock` library. Other compatible models may work, but have not yet been individually verified. Devices using the A01 or B01 protocols are not supported by this version.
 
-The tested V1 vacuum connected locally using TCP port 58867 from eisy on a
-separate IoT VLAN. Permit only the necessary traffic from eisy to the vacuum
-and established return traffic. Keep the IoT VLAN isolated otherwise.
-The library prefers local communication when available and can use Roborock
-cloud MQTT. Cloud access is needed for account authentication/discovery and
-may be needed for other functions; this is not an offline-only integration.
-The local indicator means the local channel is connected, not that every
-individual command necessarily used it. The plugin maintains one native
-async device manager instead of invoking the CLI for each poll.
+Available status information varies by vacuum and dock model. The Roborock mobile app remains useful for maps, cleaning preferences, schedules, and other model-specific settings.
 
-The account session is saved under the plugin's private persist directory and
-never returned to the dashboard or put in plugin notices. The web password is
-hashed and salted; API calls use secure sessions and CSRF checks. Keep the
-persist directory private. Reauthorization is done through the dashboard.
-The upstream library's internal logs are suppressed because they can include
-account data. Plugin logs report operation categories and error types.
+## Installation and initial setup
+
+1. Install **Roborock Control** from the plugin store.
+2. Open the plugin's **Overview** page. The first-time setup notification contains a clickable dashboard link and a temporary one-time setup code.
+3. Open the link, enter the setup code, and create a web password of at least 12 characters. The setup code expires after 15 minutes. If it expires, restart the plugin to obtain a new one.
+4. Sign in to the dashboard with username `admin` and the password you just created.
+5. Open **Account & settings**, enter the email address associated with your Roborock account, and click **Send verification code**.
+6. Enter the verification code received by email and click **Connect account**.
+7. After successful verification, click **Restart plugin** in the dashboard. Your account authorization and web password are saved. Sign in again if prompted.
+8. Allow discovery to finish. Open **Overview** in the dashboard or find the new vacuum and room nodes in IoX.
+
+**API Access is not required.** Leave it disabled for this plugin. Roborock authorization is completed within the HTTPS dashboard; no separate OAuth setup or manually entered API key is needed.
+
+After web password creation, the temporary setup notification is removed. The permanent dashboard link remains available under the plugin's **Configuration → Show Configuration Help**.
+
+### Dashboard address
+
+The plugin automatically detects the local device address and includes it in its dashboard link. The dashboard uses HTTPS port **8781**.
+
+If necessary, open `https://YOUR-EISY-IP:8781/`, replacing `YOUR-EISY-IP` with the address of your eisy.
+
+A locally generated certificate may produce a browser certificate warning. Verify that you are connecting to your own eisy and trust the correct certificate before entering credentials. Use the dashboard only on a trusted local network or secure VPN; do not forward the dashboard port to the internet.
 
 ## IoX nodes
 
-| Node | Status / controls |
+| Node | Commands and status information |
 |---|---|
-| Controller | Plugin connection, account authorized, known vacuum count, responding vacuum count; Refresh |
-| Vacuum | Operating state, Data Valid, battery %, cleaning progress %, cleaning time (minutes), cleaned area (m²), robot error code, local connection; Start/Resume, Pause, Stop Cleaning, Return to Dock |
-| Dock | Data Valid, dock error code, drying and wash status codes |
-| Maintenance | Data Valid, main brush, side brush, filter and sensors usage (hours), dust collection count |
-| Room | Room Available; Clean Room (one pass, current robot cleaning settings) |
+| Controller | Plugin connection, Roborock account authorization, known vacuums, responding vacuums, refresh. |
+| Vacuum | Clean All / Resume (called Start / Resume in earlier builds), Pause, Stop Cleaning, Return to Dock. Operating state, battery, progress, cleaning time, area, named robot error, local connection, and Data Valid. |
+| Dock | Data Valid, named dock error, drying and washing status, where available. |
+| Maintenance | Data Valid, accumulated brush/filter/sensor usage in hours, and dust collection count. |
+| Room | Room Available status and Clean Room command. |
 
-Status polling defaults to 30 seconds; room and consumable refreshes occur
-every five minutes, and room discovery repeats if the current map changes.
-A command requests a fresh status update. Offline or incomplete responses
-invalidate relevant data; prior valid values are retained instead of falsely
-reporting idle or zero battery. Unknown numeric values are -1. Check Data
-Valid and Room Available in IoX programs. The robot's operating state is the
-confirmed response, not an optimistic change after a command.
+### Whole-home cleaning
 
-Node addresses are derived from stable identifiers. Room addresses include
-device, active map, segment and room identifier. The plugin rechecks current
-map and room mapping immediately before a room command. It does not switch
-maps or guess a room from a segment alone. There is still a small unavoidable
-race if another client changes the map at the same instant. Old nodes are
-retained and marked unavailable rather than automatically removed, to protect
-IoX program references. No automatic cleaning or commands are issued during
-startup or discovery.
+**Clean All / Resume** starts normal cleaning using the vacuum's current settings or resumes an interrupted cleaning task. If a room-cleaning task is paused, resuming may continue that task rather than start a new whole-home session.
 
-Maintenance values show reported usage rather than assumed service-life
-percentages. Dock error 38 means clean water tank empty; error 0 means no error.
-Drying and wash values are raw device-specific codes. The separate dock-summary
-CLI command failed in the tested library, so this plugin uses the normal
-status response. Commands are accepted only on valid nodes; a timeout may mean
-the vacuum acted without returning a confirmation. Check status before retrying.
+### Individual rooms
 
-## Development and testing
+A separate IoX node is created for each discovered room on the active map. Use **Clean Room** to initiate one cleaning pass with the robot's current cleaning settings. The plugin verifies the active map and room mapping before sending the command. It does not automatically switch floors or maps.
 
-The CLI on eisy confirmed account login, local channel, status, consumables,
-room discovery, app_start, app_pause, app_charge and app_segment_clean on the
-QX Revo Ultra 2. app_stop appears in the same installed library but has not
-yet been live-tested. The plugin wrapper uses the exact APIs inspected from
-the uploaded v7.41.0 library source. Offline tests use simulated responses
-and SDK objects; actual cloud authorization, driver display and plugin
-installation must be validated on eisy.
+### Automation examples
 
-Run `python3.12 -m unittest discover -s tests -v` from the source directory.
-The plugin manager installs the pinned library from requirements.txt.
-Do not add persist, logs, account tokens, local keys or TLS keys to Git.
+- Clean the kitchen after a scheduled meal.
+- Clean a selected room after the house is unoccupied.
+- Return the vacuum to the dock when cleaning needs to be interrupted.
+- Notify the homeowner when a monitored robot or dock error occurs.
 
-## Changelog
+Check **Data Valid** before using a vacuum, dock, or maintenance value in an IoX program. Check **Room Available** before issuing room commands. If communication is lost, the plugin retains last known values and marks the affected data invalid rather than falsely reporting a new status. Unknown numeric measurements are represented by `-1`. Robot error, dock error, drying and washing are named IoX status values. Unrecognized or missing named values read **Unknown / not reported** rather than No error. Known robot/dock error codes retain their original numeric indices; drying and washing use named states, with washing inferred from the reported operating state and inactive wash code. The dashboard also shows the available original codes for troubleshooting. After upgrading from v0.1.1, refresh the IoX profile and review any existing numeric comparisons against the four newly named properties. Vacuum status is normally checked every 30 seconds; room and maintenance information is normally refreshed every five minutes.
 
-- 0.1.1: Added authenticated manager restart button and post-verification instructions, automatic retries for empty discovery, accurate discovery status, and node icons (vacuum matches the installed Roomba icon).
-- 0.1.0: Initial V1 vacuum, dock, maintenance and room nodes, secure HTTPS setup and Roborock email authorization.
+## Network requirements
+
+The plugin prefers the local Roborock connection when it is available. It also uses Roborock cloud services for account authentication, device discovery, and communication as needed. This is not a completely cloud-independent integration.
+
+If your vacuum and eisy are on different VLANs, permit the necessary local traffic from eisy to the vacuum. On the tested model, local communication uses **TCP port 58867**. Allow established return traffic, maintain the isolation of your IoT network, and retain the internet connectivity needed for Roborock services. A DHCP reservation for the vacuum is recommended.
+
+The dashboard's Local connection indicator confirms that a local channel is connected; it does not guarantee that every request uses that channel.
+
+## Troubleshooting
+
+| Issue | What to check |
+|---|---|
+| Setup code expired | Restart the plugin and copy the new one-time code from the plugin Overview. |
+| No devices found | Verify that the authorized account is the same one used in the Roborock app. Wait for discovery to finish, click **Discover devices**, or restart the plugin. |
+| Local connection unavailable | Check the vacuum's Wi-Fi connection and any VLAN or firewall rules between eisy and the vacuum. |
+| Room unavailable | Verify the correct map is active in the Roborock app. Refresh status and allow room discovery to complete. |
+| Data invalid | Check network connectivity, account authorization, and whether the vacuum is online. |
+| Clean water tank empty (dock error 38) | The clean-water tank reports empty. Check the tank and the Roborock app. |
+| Forgot web password | An administrator can reset it using `python3.12 roborock_web.py set-password` from the installed plugin directory as the plugin owner. |
+
+If a cleaning command times out, check the vacuum's actual state before retrying. A device may have acted without returning a confirmation.
+
+## Privacy and security
+
+The local web password is stored as a salted password hash. Roborock session credentials are stored privately in the plugin's persistent data directory. The plugin does not require the Roborock account password; it uses email verification. Do not share your setup codes, account verification codes, persistent credential files, or TLS private keys.
+
+## Support
+
+For questions or problems, visit the [Roborock Control GitHub repository](https://github.com/lovintexas/RoboRock). Include your plugin version, eisy firmware version, vacuum model, and a description of the problem. Remove any credentials or private identifiers from diagnostic logs before sharing them.
+
+Roborock Control is an independent IoX integration using the open-source `python-roborock` library. It is not an official Roborock product.

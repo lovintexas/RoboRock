@@ -6,7 +6,7 @@ import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from core import UserError, address, status_values, room_records, consumable_values
+from core import UserError, address, status_values, room_records, consumable_values, UNKNOWN_LABEL
 from runtime import Runtime
 from native import Native
 
@@ -68,6 +68,27 @@ class CoreTests(unittest.TestCase):
         self.assertEqual((d["progress"],d["minutes"],d["dock_error"],d["map"]),(-1,-1,-1,-1))
         s.battery=None
         with self.assertRaises(UserError):status_values(s)
+    def test_named_errors_and_drying(self):
+        s=status()
+        s.error_code=5;s.dry_status=1
+        d=status_values(s)
+        self.assertEqual(d["error_name"],"Main brush jammed")
+        self.assertEqual(d["dock_error_name"],"Clean water tank empty")
+        self.assertEqual(d["drying_name"],"Drying")
+        s.error_code=999;s.dock_error_status=None;s.dry_status=17
+        d=status_values(s)
+        self.assertEqual([d[k] for k in ("error_name","dock_error_name","drying_name")],[UNKNOWN_LABEL]*3)
+        self.assertEqual(d["drying"],17)
+    def test_washing_uses_operating_state_and_preserves_raw_code(self):
+        s=status()
+        for state,raw,name,index in [(8,0,"Not washing",0),(23,514,"Washing mop",1),
+            (25,0,"Washing mop",1),(26,0,"Returning to wash mop",2),
+            (6310,None,"Returning to wash mop",2),(8,514,UNKNOWN_LABEL,-1),
+            (8,None,UNKNOWN_LABEL,-1),(999,0,UNKNOWN_LABEL,-1)]:
+            s.state=state;s.wash_status=raw
+            d=status_values(s)
+            self.assertEqual((d["washing_name"],d["washing_state"]),(name,index))
+            self.assertEqual(d["washing"],raw if raw is not None else -1)
     def test_room_ids_map_and_identity_scoped(self):
         self.assertNotEqual(set(rooms(0)),set(rooms(1)))
         self.assertNotEqual(set(rooms(0)),set(rooms(0,"other")))
@@ -164,6 +185,19 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(UserError):
             await self.rt._command({"address":self.vac,"action":"start"})
         self.assertEqual(self.n.sent,[])
+    async def test_partial_dock_response_publishes_unknown_instead_of_old_error(self):
+        await self.login()
+        s=status()
+        s.dock_error_status=None
+        async def partial(_):return {**status_values(s),"local":True}
+        self.n.status=partial
+        await self.rt.poll_once()
+        dock=self.rt.records[address("d",DUID)]
+        self.assertTrue(dock["valid"])
+        self.assertEqual(dock["data"]["dock_error_name"],UNKNOWN_LABEL)
+        s.dry_status=None;s.wash_status=None
+        await self.rt.poll_once()
+        self.assertFalse(self.rt.records[address("d",DUID)]["valid"])
     async def test_dock_and_room_failure_independence(self):
         self.n.fail_rooms=True;self.n.fail_maintenance=True
         await self.login()

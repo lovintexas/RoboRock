@@ -23,7 +23,7 @@
       <st id="GV3" editor="percent" />
       <st id="GV4" editor="decimal" />
       <st id="GV5" editor="decimal" />
-      <st id="GV6" editor="signed" />
+      <st id="GV6" editor="roboterror" />
       <st id="GV7" editor="bool" />
     </sts>
     <cmds>
@@ -40,9 +40,9 @@
   <nodeDef id="roborockdock" nls="roborockdock">
     <sts>
       <st id="ST" editor="bool" />
-      <st id="GV1" editor="signed" />
-      <st id="GV2" editor="signed" />
-      <st id="GV3" editor="signed" />
+      <st id="GV1" editor="dockerror" />
+      <st id="GV2" editor="drying" />
+      <st id="GV3" editor="washing" />
     </sts>
     <cmds>
       <sends />

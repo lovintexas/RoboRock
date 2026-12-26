@@ -234,7 +234,10 @@ class Runtime:
                 if values["state"] == 101:
                     raise UserError("Device offline")
                 vac.update(valid=True,data=values)
-                dock.update(valid=values["dock_error"]>=0,data=values.copy())
+                # A fresh response can include some dock fields but omit
+                # others. Publish unknown for the missing ones, not stale OK.
+                dock.update(valid=any(values[k]>=0 for k in ("dock_error","drying","washing"))
+                            or values["washing_state"] in (1,2),data=values.copy())
                 good += 1
                 self._last=time.time()
                 self._health=f"{good} of {len(devices)} vacuum(s) responding."

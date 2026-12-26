@@ -2,6 +2,7 @@
 import re
 import time
 import udi_interface
+from core import UNKNOWN_CODE, ROBOT_ERRORS, DOCK_ERRORS, DRYING_STATES, WASHING_STATES, enum_index
 
 def driver(key,uom,value=0):
     return {"driver":key,"value":value,"uom":uom}
@@ -21,13 +22,19 @@ class ManagedNode(udi_interface.Node):
                 new=dict(default)
                 self.drivers.append(new)
                 current[new["driver"]]=new
+            # An existing node may still have the old numeric UOM in the
+            # manager database after a profile upgrade. Use the new profile.
+            d=current[default["driver"]]
+            if d.get("uom") != default["uom"]:
+                d.update(uom=default["uom"],value=default["value"])
         for key,value in self.authoritative.items():
             current[key]["value"]=value
 
     def values(self,values,force=False):
+        uoms={d["driver"]:d["uom"] for d in type(self).drivers}
         for key,value in values.items():
             self.authoritative[key]=value
-            self.setDriver(key,value,force=force)
+            self.setDriver(key,value,uom=uoms[key],force=force)
 
     def query(self,command=None):
         self.runtime.request_refresh()
@@ -47,7 +54,7 @@ class Controller(ManagedNode):
 class Vacuum(ManagedNode):
     id="roborockvac"
     drivers=[driver("ST",25),driver("GV1",2),driver("GV2",51,-1),driver("GV3",51,-1),
-             driver("GV4",56,-1),driver("GV5",56,-1),driver("GV6",56,-1),driver("GV7",2)]
+             driver("GV4",56,-1),driver("GV5",56,-1),driver("GV6",25,UNKNOWN_CODE),driver("GV7",2)]
     def start_clean(self,command=None): self.send("start")
     def pause(self,command=None): self.send("pause")
     def stop_clean(self,command=None): self.send("stop")
@@ -56,7 +63,7 @@ class Vacuum(ManagedNode):
 
 class Dock(ManagedNode):
     id="roborockdock"
-    drivers=[driver("ST",2),driver("GV1",56,-1),driver("GV2",56,-1),driver("GV3",56,-1)]
+    drivers=[driver("ST",2),driver("GV1",25,UNKNOWN_CODE),driver("GV2",25,UNKNOWN_CODE),driver("GV3",25,UNKNOWN_CODE)]
     commands={"QUERY":ManagedNode.query}
 
 class Maintenance(ManagedNode):
@@ -83,10 +90,12 @@ def record_values(r):
         if not valid:
             return {"GV1":0}
         return {"ST":d["state"],"GV2":d["battery"],"GV3":d["progress"],"GV4":d["minutes"],
-                "GV5":d["area"],"GV6":d["error"],"GV7":int(d["local"]),"GV1":1}
+                "GV5":d["area"],"GV6":enum_index(d["error"],ROBOT_ERRORS),"GV7":int(d["local"]),"GV1":1}
     out={}
     if valid and kind=="dock":
-        out.update(GV1=d["dock_error"],GV2=d["drying"],GV3=d["washing"])
+        out.update(GV1=enum_index(d["dock_error"],DOCK_ERRORS),
+                   GV2=enum_index(d["drying"],DRYING_STATES),
+                   GV3=enum_index(d["washing_state"],WASHING_STATES))
     if valid and kind=="maintenance":
         out.update(GV1=d["main_brush"],GV2=d["side_brush"],GV3=d["filter"],
                    GV4=d["sensors"],GV5=d["dust_collections"])
