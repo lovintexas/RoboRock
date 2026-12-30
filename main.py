@@ -96,7 +96,19 @@ def main():
             os._exit(0)
 
     poly.subscribe(poly.CONFIGDONE,config_done)
-    poly.subscribe(poly.STOP,exit_requested)
+    manager_stop_pending = threading.Event()
+
+    def manager_stop(*args):
+        if manager_stop_pending.is_set():
+            return
+        manager_stop_pending.set()
+        fallback = threading.Timer(12, exit_requested)
+        fallback.daemon = True
+        fallback.start()
+        notice_stop.set()
+        runtime.begin_stop()
+
+    poly.subscribe(poly.STOP,manager_stop)
     signal.signal(signal.SIGTERM,exit_requested)
     signal.signal(signal.SIGINT,exit_requested)
     try:

@@ -8,7 +8,7 @@ from pathlib import Path
 class LifecycleTests(unittest.TestCase):
     def test_stop_exits_without_sdk_reconnect(self):
         script=textwrap.dedent("""
-            import logging, sys, threading, types
+            import logging, os, signal, sys, threading, types
             sdk=types.ModuleType("udi_interface")
             sdk.LOGGER=logging.getLogger("test")
             sdk.Node=object
@@ -21,7 +21,15 @@ class LifecycleTests(unittest.TestCase):
                 def restart(self):print("manager restart requested",flush=True)
                 def stop(self):raise AssertionError("SDK stop must not reconnect")
                 def runForever(self):
-                    threading.Thread(target=self.callbacks[self.STOP]).start()
+                    worker=threading.Thread(target=self.callbacks[self.STOP])
+                    worker.start()
+                    worker.join(timeout=2)
+                    assert not worker.is_alive()
+                    print('STOP callback returned',flush=True)
+                    if sys.argv[1]=='signal':
+                        threading.Event().wait(0.25)
+                        print('Sending SIGTERM',flush=True)
+                        os.kill(os.getpid(),signal.SIGTERM)
                     threading.Event().wait(60)
             sdk.Interface=Interface
             sys.modules["udi_interface"]=sdk
@@ -29,6 +37,7 @@ class LifecycleTests(unittest.TestCase):
             class Runtime:
                 def __init__(self,*a,**k):pass
                 def start(self):pass
+                def begin_stop(self):print("runtime quiesced",flush=True)
                 def stop(self):print("runtime stopped",flush=True)
             class Server:
                 def shutdown(self):print("web stopped",flush=True)
@@ -41,9 +50,17 @@ class LifecycleTests(unittest.TestCase):
             main.start_web=start_web
             main.main()
         """)
-        result=subprocess.run([sys.executable,"-c",script],text=True,capture_output=True,
-                              cwd=Path(__file__).resolve().parents[1],timeout=12)
-        self.assertEqual(result.returncode,0,result.stderr)
-        self.assertIn("manager restart requested",result.stdout)
-        self.assertIn("runtime stopped",result.stdout)
-        self.assertIn("web stopped",result.stdout)
+        for mode in ("signal","fallback"):
+            with self.subTest(mode=mode):
+                result=subprocess.run(
+                    [sys.executable,"-c",script,mode],
+                    text=True,capture_output=True,
+                    cwd=Path(__file__).resolve().parents[1],timeout=24)
+                self.assertEqual(result.returncode,0,result.stderr)
+                self.assertIn("manager restart requested",result.stdout)
+                self.assertIn("runtime quiesced",result.stdout)
+                self.assertIn("STOP callback returned",result.stdout)
+                if mode=="signal":
+                    self.assertIn("Sending SIGTERM",result.stdout)
+                self.assertIn("runtime stopped",result.stdout)
+                self.assertIn("web stopped",result.stdout)

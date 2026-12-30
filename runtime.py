@@ -106,9 +106,12 @@ class Runtime:
                 loop.run_until_complete(asyncio.gather(*tasks,return_exceptions=True))
             loop.close()
 
-    def stop(self):
+    def begin_stop(self):
         self._stopping = True
         self.request_refresh()
+
+    def stop(self):
+        self.begin_stop()
         if self._thread:
             self._thread.join(timeout=3)
 
