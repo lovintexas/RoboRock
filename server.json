@@ -3,7 +3,7 @@
   "type": "python3",
   "executable": "main.py",
   "install": "install.sh",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Monitor and control Roborock V1 vacuums and rooms from IoX.",
   "notice": "Open the local HTTPS dashboard (port 8781) using the link and one-time web setup code in the plugin Overview. Then authorize your Roborock account by email. API Access is not required.",
   "isyAccess": false,

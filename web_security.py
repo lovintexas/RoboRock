@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from core import atomic_json, read_json
+from core import atomic_json, read_json, backup_access
 
 ITERATIONS = 600_000
 SESSION_SECONDS = 8 * 3600
@@ -192,6 +192,9 @@ def tls_context(directory):
             (work / "cert").chmod(0o600)
             os.replace(work / "key", key)
             os.replace(work / "cert", cert)
+    backup_access(directory, directory=True)
+    backup_access(key)
+    backup_access(cert)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(str(cert), str(key))

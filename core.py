@@ -2,10 +2,13 @@
 import hashlib
 import json
 import os
+import logging
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 ACTIONS = {"start": "app_start", "pause": "app_pause", "stop": "app_stop", "dock": "app_charge"}
 STATES = {0:"Unknown",1:"Starting",2:"Charger disconnected",3:"Idle",4:"Remote control",5:"Cleaning",
           6:"Returning home",7:"Manual mode",8:"Charging",9:"Charging problem",10:"Paused",
@@ -73,15 +76,33 @@ class UserError(ValueError):
     """Only messages deliberately safe to present to the user."""
 
 
+def backup_access(path, directory=False):
+    """Permit eisy system backups without making files public."""
+    if not sys.platform.startswith("freebsd"):
+        return
+    permissions = "rx" if directory else "r"
+    try:
+        subprocess.run(
+            ["/bin/setfacl", "-m",
+             f"u:eisyui:{permissions}:allow", str(path)],
+            check=True, capture_output=True, timeout=5
+        )
+    except (OSError, subprocess.SubprocessError):
+        logging.getLogger(__name__).warning(
+            "Unable to grant backup access")
+
+
 def atomic_json(path, value):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    backup_access(path.parent, directory=True)
     fd, name = tempfile.mkstemp(prefix=".tmp-", dir=path.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(value, f, ensure_ascii=False, indent=2, allow_nan=False)
             f.flush()
             os.fsync(f.fileno())
+        backup_access(name)
         os.replace(name, path)
     finally:
         if os.path.exists(name):
@@ -91,7 +112,10 @@ def atomic_json(path, value):
 def read_json(path, default):
     try:
         with Path(path).open(encoding="utf-8") as f:
-            return json.load(f)
+            value = json.load(f)
+        backup_access(Path(path).parent, directory=True)
+        backup_access(path)
+        return value
     except FileNotFoundError:
         return default
 
